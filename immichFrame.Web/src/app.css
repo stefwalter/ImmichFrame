@@ -27,7 +27,7 @@
 
 /* Viewport height that accounts for mobile browser chrome, fed by useViewportHeight. */
 @utility h-dvh-safe {
-	height: calc(var(--vh) * 100);
+	height: calc(var(--vh) * 100) !important;
 }
 
 @utility min-h-dvh-safe {
