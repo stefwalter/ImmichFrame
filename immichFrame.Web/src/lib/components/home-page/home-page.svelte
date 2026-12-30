@@ -18,7 +18,13 @@
 	import { isImageAsset, isVideoAsset } from '$lib/constants/asset-type';
 
 	interface AssetsState {
-		assets: [string, api.AssetResponseDto, api.AssetFaceResponseDto[], api.AlbumResponseDto[]][];
+		assets: [
+			string,
+			api.AssetResponseDto,
+			api.AssetFaceResponseDto[],
+			api.AlbumResponseDto[],
+			string
+		][];
 		error: boolean;
 		loaded: boolean;
 		split: boolean;
@@ -66,7 +72,9 @@
 	});
 	let assetPromisesDict: Record<
 		string,
-		Promise<[string, api.AssetResponseDto, api.AssetFaceResponseDto[], api.AlbumResponseDto[]]>
+		Promise<
+			[string, api.AssetResponseDto, api.AssetFaceResponseDto[], api.AlbumResponseDto[], string]
+		>
 	> = {};
 
 	let unsubscribeRestart: () => void;
@@ -126,7 +134,10 @@
 			const promise = assetPromisesDict[key];
 			delete assetPromisesDict[key];
 			promise
-				.then(([url]) => revokeObjectUrl(url))
+				.then(([url, , , , posterUrl]) => {
+					revokeObjectUrl(url);
+					revokeObjectUrl(posterUrl);
+				})
 				.catch((err) => console.warn('Failed to resolve asset during cleanup:', err));
 		});
 	}
@@ -357,6 +368,7 @@
 
 	async function loadAsset(assetResponse: api.AssetResponseDto) {
 		let assetUrl: string;
+		let posterUrl = '';
 
 		if (isVideoAsset(assetResponse)) {
 			// Stream videos directly instead of preloading
@@ -365,6 +377,7 @@
 				$clientIdentifierStore,
 				assetResponse.type
 			);
+			posterUrl = await loadVideoPoster(assetResponse.id);
 		} else {
 			// Preload images as blobs
 			const req = await api.getAsset(assetResponse.id, {
@@ -401,12 +414,31 @@
 			faces = facesRequest.data;
 		}
 
-		return [assetUrl, assetResponse, faces, album] as [
+		return [assetUrl, assetResponse, faces, album, posterUrl] as [
 			string,
 			api.AssetResponseDto,
 			api.AssetFaceResponseDto[],
-			api.AlbumResponseDto[]
+			api.AlbumResponseDto[],
+			string
 		];
+	}
+
+	async function loadVideoPoster(assetId: string) {
+		try {
+			// Request the preview image; Immich serves a thumbnail for videos too.
+			const preview = await api.getAsset(assetId, {
+				clientIdentifier: $clientIdentifierStore,
+				assetType: api.AssetTypeEnum.Image
+			});
+			if (preview.status != 200) {
+				console.warn(`Failed to load video preview ${assetId}: status ${preview.status}`);
+				return '';
+			}
+			return getObjectUrl(preview.data);
+		} catch (err) {
+			console.warn(`Failed to load video preview ${assetId}:`, err);
+			return '';
+		}
 	}
 
 	function getObjectUrl(image: Blob) {
@@ -474,8 +506,9 @@
 
 		const revokes = Object.values(assetPromisesDict).map(async (p) => {
 			try {
-				const [url] = await p;
+				const [url, , , , posterUrl] = await p;
 				revokeObjectUrl(url);
+				revokeObjectUrl(posterUrl);
 			} catch (err) {
 				console.warn('Failed to resolve asset during destroy cleanup:', err);
 			}

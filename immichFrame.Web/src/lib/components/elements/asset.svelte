@@ -16,7 +16,8 @@
 			url: string,
 			asset: AssetResponseDto,
 			faces: AssetFaceResponseDto[],
-			albums: AlbumResponseDto[]
+			albums: AlbumResponseDto[],
+			poster: string
 		];
 		showLocation: boolean;
 		showPhotoDate: boolean;
@@ -67,9 +68,11 @@
 	});
 
 	let videoElement = $state<HTMLVideoElement | null>(null);
+	let videoVisible = $state(false);
 
 	$effect(() => {
 		asset[0];
+		videoVisible = false;
 		return () => {
 			if (videoElement) {
 				videoElement.pause();
@@ -88,6 +91,18 @@
 	const enablePan = $derived(imagePan && !isVideo);
 
 	const thumbhashUrl = $derived(getThumbhashUrl());
+	const posterUrl = $derived(asset[4] || thumbhashUrl);
+	const mediaClass = $derived(
+		`${
+			imageFill
+				? 'w-screen max-h-screen h-dvh-safe object-cover'
+				: 'max-h-screen h-dvh-safe max-w-full object-contain'
+		} w-full h-full`
+	);
+
+	function revealVideo() {
+		videoVisible = true;
+	}
 
 	function getThumbhashUrl() {
 		const hash = asset[1].thumbhash;
@@ -240,18 +255,17 @@
 			<!-- Autoplay might be blocked by the browser when playAudio is enabled -->
 			<video
 				bind:this={videoElement}
-				class="{imageFill
-					? 'w-screen max-h-screen h-dvh-safe object-cover'
-					: 'max-h-screen h-dvh-safe max-w-full object-contain'} w-full h-full"
+				class="{mediaClass} transition-opacity duration-300 {videoVisible
+					? 'opacity-100'
+					: 'opacity-0'}"
 				src={asset[0]}
 				autoplay={!playAudio}
 				muted={!playAudio}
 				playsinline
-				preload="metadata"
+				preload="auto"
 				disableRemotePlayback
-				poster={thumbhashUrl}
-				onloadstart={async (e) => {
-					e.currentTarget.currentTime = 0;
+				poster={posterUrl}
+				onloadstart={async () => {
 					if (playAudio) {
 						try {
 							await play();
@@ -260,6 +274,7 @@
 						}
 					}
 				}}
+				onloadeddata={revealVideo}
 				onerror={(event) => {
 					const video = event.currentTarget as HTMLVideoElement;
 					// Clearing src during teardown also fires error; ignore that.
@@ -270,13 +285,23 @@
 					onAssetError();
 				}}
 				onwaiting={onVideoWaiting}
-				onplaying={onVideoPlaying}
+				onplaying={() => {
+					revealVideo();
+					onVideoPlaying();
+				}}
 			></video>
+			{#if posterUrl}
+				<img
+					class="absolute inset-0 {mediaClass} transition-opacity duration-300 {videoVisible
+						? 'opacity-0'
+						: 'opacity-100'}"
+					src={posterUrl}
+					alt=""
+				/>
+			{/if}
 		{:else}
 			<img
-				class="{imageFill
-					? 'w-screen max-h-screen h-dvh-safe object-cover'
-					: 'max-h-screen h-dvh-safe max-w-full object-contain'} w-full h-full"
+				class={mediaClass}
 				src={asset[0]}
 				alt="data"
 				onerror={() => {
