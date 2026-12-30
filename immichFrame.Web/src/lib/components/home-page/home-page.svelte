@@ -147,7 +147,8 @@
 			assetBacklog = assetRequest.data.filter(
 				(asset) => isImageAsset(asset) || isVideoAsset(asset)
 			);
-		} catch {
+		} catch (err) {
+			console.error('Failed to load asset list:', err);
 			error = true;
 		}
 	}
@@ -341,7 +342,8 @@
 				split: assets.length == 2 && assets.every(isImageAsset),
 				hasBday: hasBirthday(assets)
 			};
-		} catch {
+		} catch (err) {
+			console.error('Failed to prepare assets for display:', err);
 			updateCurrentDuration([]);
 			return {
 				assets: [],

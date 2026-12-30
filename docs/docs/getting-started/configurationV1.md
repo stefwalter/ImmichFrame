@@ -56,7 +56,7 @@ sidebar_position: 4
 ### Security
 Basic authentication can be added via this setting. It is **NOT** recommended to expose immichFrame to the public web, if you still choose to do so, you can set this to a secure secret. Every client needs to authenticate itself with this secret. This can be done in the Webclient via input field or via URL-Parameter. The URL-Parameter will look like this: `?authsecret=[MYSECRET]`
 
-If this is enabled, the web api required the `Authorization`-Header with `Bearer [MYSECRET]`.
+If this is enabled, the web API requires the `Authorization` header with `Bearer [MYSECRET]`. Video streams may also send the same secret as the `authsecret` query parameter, because a `<video>` element cannot set request headers.
 
 ### Filtering
 You can get the UUIDs from the URL of the album/person. For this URL: `https://demo.immich.app/albums/85c85b29-c95d-4a8b-90f7-c87da1d518ba` this is the UUID: `85c85b29-c95d-4a8b-90f7-c87da1d518ba`

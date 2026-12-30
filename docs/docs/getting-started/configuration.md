@@ -201,7 +201,7 @@ Accounts:
 
 Basic authentication can be added via `AuthenticationSecret`. It is **NOT** recommended to expose immichFrame to the public web, if you still choose to do so, you can set this to a secure secret. Every client needs to authenticate itself with this secret. This can be done in the Webclient via input field or via URL-Parameter. The URL-Parameter will look like this: `?authsecret=[MYSECRET]`
 
-If this is enabled, the web api required the `Authorization`-Header with `Bearer [MYSECRET]`.
+If this is enabled, the web API requires the `Authorization` header with `Bearer [MYSECRET]`. Video streams may also send the same secret as the `authsecret` query parameter, because a `<video>` element cannot set request headers.
 
 ### Filtering on Albums or People
 

@@ -6,7 +6,7 @@
 		type AssetFaceResponseDto
 	} from '$lib/immichFrameApi';
 	import { isVideoAsset } from '$lib/constants/asset-type';
-	import { decodeBase64 } from '$lib/utils';
+	import { decodeBase64, logVideoLoadError } from '$lib/utils';
 	import { thumbHashToDataURL } from 'thumbhash';
 	import AssetInfo from '$lib/components/elements/asset-info.svelte';
 	import ImageOverlay from '$lib/components/elements/imageoverlay/image-overlay.svelte';
@@ -260,8 +260,13 @@
 						}
 					}
 				}}
-				onerror={() => {
-					console.error('Video failed to load:', asset[0]);
+				onerror={(event) => {
+					const video = event.currentTarget as HTMLVideoElement;
+					// Clearing src during teardown also fires error; ignore that.
+					if (!video.getAttribute('src')) {
+						return;
+					}
+					void logVideoLoadError(video, asset[0]);
 					onAssetError();
 				}}
 				onwaiting={onVideoWaiting}

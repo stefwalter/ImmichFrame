@@ -37,29 +37,39 @@ public class ImmichFrameAuthenticationHandler : AuthenticationHandler<Authentica
             return Task.FromResult(AuthenticateResult.Success(ticket));
         }
 
-        if (!Request.Headers.ContainsKey("Authorization"))
+        string? token = null;
+
+        if (Request.Headers.TryGetValue("Authorization", out var authHeaderValues))
+        {
+            var authHeader = authHeaderValues.ToString();
+            if (!authHeader.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase))
+            {
+                return Task.FromResult(AuthenticateResult.Fail("Invalid Authorization Header"));
+            }
+
+            token = authHeader.Substring("Bearer ".Length).Trim();
+        }
+        else if (Request.Query.TryGetValue("authsecret", out var querySecret))
+        {
+            // Video elements cannot set request headers, so the same secret may be sent in the URL.
+            token = querySecret.ToString();
+        }
+
+        if (string.IsNullOrEmpty(token))
         {
             return Task.FromResult(AuthenticateResult.Fail("Missing Authorization Header"));
         }
 
-        var authHeader = Request.Headers["Authorization"].ToString();
-        if (authHeader.StartsWith("Bearer ", System.StringComparison.OrdinalIgnoreCase))
+        if (token == _authenticationSecret)
         {
-            var token = authHeader.Substring("Bearer ".Length).Trim();
+            var claims = new[] { new Claim(ClaimTypes.NameIdentifier, "authenticatedUser") };
+            var identity = new ClaimsIdentity(claims, Scheme.Name);
+            var principal = new ClaimsPrincipal(identity);
+            var ticket = new AuthenticationTicket(principal, Scheme.Name);
 
-            if (token == _authenticationSecret)
-            {
-                var claims = new[] { new Claim(ClaimTypes.NameIdentifier, "authenticatedUser") };
-                var identity = new ClaimsIdentity(claims, Scheme.Name);
-                var principal = new ClaimsPrincipal(identity);
-                var ticket = new AuthenticationTicket(principal, Scheme.Name);
-
-                return Task.FromResult(AuthenticateResult.Success(ticket));
-            }
-
-            return Task.FromResult(AuthenticateResult.Fail("The AuthenticationSecret was not correct!"));
+            return Task.FromResult(AuthenticateResult.Success(ticket));
         }
 
-        return Task.FromResult(AuthenticateResult.Fail("Invalid Authorization Header"));
+        return Task.FromResult(AuthenticateResult.Fail("The AuthenticationSecret was not correct!"));
     }
 }
